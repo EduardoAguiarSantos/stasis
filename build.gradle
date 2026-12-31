@@ -1,8 +1,12 @@
+def resolvedGroup = findProperty('stasisGroup') ?: 'frc.stasis'
+def resolvedVersion = findProperty('stasisVersion') ?: '1.1.2'
+def resolvedFrcYear = findProperty('stasisFrcYear') ?: '2027'
+
 subprojects {
     apply plugin: 'java'
 
-    group = 'frc.stasis'
-    version = '1.1.2'
+    group = resolvedGroup
+    version = resolvedVersion
 
     java {
         toolchain {
@@ -22,33 +26,6 @@ subprojects {
         }
     }
 
-    tasks.register('packageRelease', Copy) {
-        group = 'distribution'
-        description = 'Gera todos os artefatos de release do STASIS (ZIP de Pit + Maven + VendorDep).'
-
-        dependsOn(
-            ':stasis-core:test',
-            ':stasis-core:publishAllPublicationsToStasisLocalRepoRepository',
-            ':stasis-server:distZip'
-        )
-
-        from(project(':stasis-server').layout.buildDirectory.dir('distributions')) {
-            include '*.zip'
-        }
-        from(file('vendordeps/Stasis.json.template')) {
-            rename { 'Stasis.json' }
-            expand(
-                stasisVersion: findProperty('stasisVersion') ?: '1.0.0',
-                stasisFrcYear: findProperty('stasisFrcYear') ?: '2027'
-            )
-        }
-        from(project(':stasis-core').layout.buildDirectory.dir('maven-repo')) {
-            into 'maven'
-        }
-
-        into layout.buildDirectory.dir('release')
-    }
-
     tasks.withType(JavaCompile).configureEach {
         options.encoding = 'UTF-8'
         options.release = 25
@@ -63,4 +40,40 @@ subprojects {
             showExceptions = true
         }
     }
+}
+
+// FORA de subprojects: roda uma unica vez na raiz e grava em /build/release
+tasks.register('packageRelease', Copy) {
+    group = 'distribution'
+    description = 'Gera todos os artefatos de release do STASIS (ZIP de Pit + Maven + VendorDep).'
+
+    dependsOn(
+        ':stasis-core:test',
+        ':stasis-core:publishAllPublicationsToStasisLocalRepoRepository',
+        ':stasis-server:distZip'
+    )
+
+    def vendorTemplate = file('vendordeps/Stasis.json.template')
+
+    doFirst {
+        if (!vendorTemplate.exists()) {
+            throw new GradleException("Arquivo nao encontrado: ${vendorTemplate.absolutePath}")
+        }
+    }
+
+    from(project(':stasis-server').layout.buildDirectory.dir('distributions')) {
+        include '*.zip'
+    }
+    from(vendorTemplate) {
+        rename { 'Stasis.json' }
+        expand(
+            stasisVersion: resolvedVersion,
+            stasisFrcYear: resolvedFrcYear
+        )
+    }
+    from(project(':stasis-core').layout.buildDirectory.dir('maven-repo')) {
+        into 'maven'
+    }
+
+    into layout.buildDirectory.dir('release')
 }
