@@ -1,42 +1,89 @@
 <!DOCTYPE html>
-<html lang="pt-BR">
+<html lang="pt-BR" data-theme="dark">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>STASIS — Calibração Extrínseca FRC</title>
+  <link rel="icon" type="image/svg+xml" href="/assets/stasis-mark.svg" />
   <link rel="stylesheet" href="/styles.css" />
 </head>
 <body>
   <header class="topbar">
-    <div class="brand">
-      <span class="logo-dot"></span>
-      <div>
-        <h1>STASIS <small>v1.0</small></h1>
-        <span id="robotTitle" class="subtitle">Carregando...</span>
+    <div class="topbar-inner">
+      <div class="brand">
+        <img src="/assets/stasis-mark.svg" alt="STASIS" class="brand-mark" width="38" height="38" />
+        <div class="brand-text">
+          <div class="brand-title-row">
+            <span class="wordmark">ST<span>Λ</span>SIS</span>
+            <span class="version-tag">v1.0</span>
+          </div>
+          <span id="robotTitle" class="subtitle">Conectando ao servidor...</span>
+        </div>
+      </div>
+
+      <div class="topbar-right">
+        <div class="status-pills">
+          <span id="modePill" class="pill pill-neutral">—</span>
+          <span id="ntPill" class="pill pill-danger">
+            <span class="status-dot"></span>
+            <span id="ntPillText">NT4 Off</span>
+          </span>
+          <span id="phasePill" class="pill pill-cyan">IDLE</span>
+        </div>
+        <button id="btnThemeToggle" class="btn-icon" type="button" title="Alternar modo escuro / modo claro de Pit" aria-label="Alternar tema">
+          <svg class="icon-sun" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+            <circle cx="12" cy="12" r="4"></circle>
+            <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41"></path>
+          </svg>
+          <svg class="icon-moon" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+            <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path>
+          </svg>
+        </button>
       </div>
     </div>
-    <div class="status-pills">
-      <span id="modePill" class="pill pill-neutral">—</span>
-      <span id="ntPill" class="pill pill-danger">NT4 Desconectado</span>
-      <span id="phasePill" class="pill pill-accent">IDLE</span>
-    </div>
+
+    <nav class="stepper" aria-label="Etapas da calibração">
+      <a href="#step-setup" class="step-item active" data-step="1">
+        <span class="step-num">01</span>
+        <span class="step-label">Setup & Arena</span>
+      </a>
+      <a href="#step-capture" class="step-item" data-step="2">
+        <span class="step-num">02</span>
+        <span class="step-label">Coleta Stasis</span>
+      </a>
+      <a href="#step-solve" class="step-item" data-step="3">
+        <span class="step-num">03</span>
+        <span class="step-label">Solver & Travas</span>
+      </a>
+      <a href="#step-export" class="step-item" data-step="4">
+        <span class="step-num">04</span>
+        <span class="step-label">Exportar Java</span>
+      </a>
+    </nav>
   </header>
 
   <main class="container">
-    <div id="toast" class="toast hidden"></div>
+    <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
 
-    <!-- ETAPA 1: CONFIGURAÇÃO -->
-    <section class="card">
+    <!-- ETAPA 1: SETUP & ARENA -->
+    <section id="step-setup" class="card">
       <div class="card-header">
-        <h2>1. Configuração da Sessão & Arena</h2>
+        <div class="card-title-group">
+          <span class="step-badge">01</span>
+          <div>
+            <h2>Configuração da Sessão & Arena</h2>
+            <p class="card-desc">Defina o perfil físico de tags (4C), o modo de leitura e as câmeras ativas.</p>
+          </div>
+        </div>
         <div class="actions-inline">
-          <button id="btnDownloadFmap" class="btn btn-secondary">Baixar .fmap</button>
-          <button id="btnSyncFmap" class="btn btn-secondary">Sincronizar .fmap nas Limelights</button>
+          <button id="btnDownloadFmap" class="btn btn-ghost" type="button">Baixar .fmap</button>
+          <button id="btnSyncFmap" class="btn btn-secondary" type="button">Sincronizar Limelights</button>
         </div>
       </div>
+
       <div class="grid-3">
         <label class="field">
-          <span>Perfil de Arena (4C)</span>
+          <span>Perfil de Arena</span>
           <select id="arenaSelect"></select>
         </label>
         <label class="field">
@@ -48,59 +95,145 @@
         </label>
         <div class="field">
           <span>Câmeras Ativas (7C)</span>
-          <div id="cameraCheckboxes" class="checkbox-row"></div>
+          <div id="cameraCheckboxes" class="cam-toggle-group"></div>
         </div>
       </div>
+
       <div class="card-footer">
-        <button id="btnConfigure" class="btn btn-primary">Aplicar / Reiniciar Sessão</button>
+        <button id="btnRestoreComp" class="btn btn-ghost" type="button">Restaurar Pipeline de Competição</button>
+        <button id="btnConfigure" class="btn btn-primary" type="button">Aplicar / Reiniciar Sessão</button>
       </div>
     </section>
 
-    <!-- ETAPA 2: COLETA MULTI-POSE (MODO STASIS 3C) -->
-    <section class="card">
+    <!-- ETAPA 2: COLETA MULTI-POSE -->
+    <section id="step-capture" class="card">
       <div class="card-header">
-        <h2>2. Coleta Multi-Pose (Modo Stasis 3C)</h2>
-        <span id="poseCountsSummary" class="muted">Nenhuma pose capturada ainda</span>
+        <div class="card-title-group">
+          <span class="step-badge">02</span>
+          <div>
+            <h2>Coleta Multi-Pose — Modo Stasis (3C)</h2>
+            <p class="card-desc">Encoste o robô no esquadro em ao menos 2 orientações diferentes e aguarde o travamento óptico.</p>
+          </div>
+        </div>
+        <div id="poseCountsSummary" class="pose-counter-bar">Nenhuma pose gravada</div>
       </div>
 
-      <div class="grid-4">
-        <label class="field">
-          <span>Rótulo do Estacionamento</span>
-          <input id="dockLabelInput" type="text" value="Pose 1 — Frente 0°" />
-        </label>
-        <label class="field">
-          <span>Orientação no Esquadro (°)</span>
-          <div class="preset-row">
-            <input id="headingInput" type="number" step="1" value="0" />
-            <button type="button" class="btn-chip" data-deg="0">0°</button>
-            <button type="button" class="btn-chip" data-deg="90">90°</button>
-            <button type="button" class="btn-chip" data-deg="180">180°</button>
-            <button type="button" class="btn-chip" data-deg="270">270°</button>
+      <div class="capture-workspace">
+        <!-- Diagrama 2D interativo do Esquadro + Robô -->
+        <div class="dock-visualizer" aria-label="Prévia da orientação do robô no esquadro">
+          <div class="dock-viz-header">
+            <span class="viz-title">Referência NWU</span>
+            <span id="vizHeadingLabel" class="mono viz-angle">0°</span>
           </div>
-        </label>
-        <label class="field checkbox-field">
-          <span>Bumpers (7G)</span>
-          <label class="toggle">
-            <input id="withBumpersCheck" type="checkbox" checked />
-            <span>Com bumpers encostados</span>
-          </label>
-        </label>
-        <div class="field actions-end">
-          <button id="btnStartCapture" class="btn btn-primary">Iniciar Captura</button>
-          <button id="btnCommitCapture" class="btn btn-success" disabled>Confirmar Travadas</button>
+          <svg id="dockSvg" viewBox="0 0 220 200" width="220" height="200">
+            <!-- Grade sutil -->
+            <defs>
+              <pattern id="stasisGrid" width="20" height="20" patternUnits="userSpaceOnUse">
+                <path d="M 20 0 L 0 0 0 20" fill="none" stroke="currentColor" stroke-opacity="0.08" stroke-width="1" />
+              </pattern>
+            </defs>
+            <rect x="0" y="0" width="220" height="200" fill="url(#stasisGrid)" />
+
+            <!-- Eixos NWU (+X frente/cima, +Y esquerda) -->
+            <g stroke="#2A9DF4" stroke-opacity="0.45" stroke-width="1.2">
+              <line x1="184" y1="168" x2="184" y2="142" />
+              <line x1="184" y1="168" x2="158" y2="168" />
+            </g>
+            <text x="184" y="136" text-anchor="middle" class="svg-axis">+X</text>
+            <text x="148" y="172" text-anchor="middle" class="svg-axis">+Y</text>
+
+            <!-- Esquadro físico em L -->
+            <path d="M 40 36 V 164 H 170" fill="none" stroke="#FFCC00" stroke-width="3.5" stroke-linecap="square" />
+            <circle cx="40" cy="164" r="3.5" fill="#FFCC00" />
+            <text x="46" y="178" class="svg-label">Esquadro (0, 0)</text>
+
+            <!-- Robô rotacionável ao redor do centro (108, 100) -->
+            <g id="vizRobotGroup" transform="translate(108 100) rotate(0)">
+              <!-- Bumpers (visível quando withBumpers está marcado) -->
+              <rect id="vizBumpers" x="-42" y="-42" width="84" height="84" rx="10"
+                    fill="rgba(42, 157, 244, 0.14)" stroke="#2A9DF4" stroke-width="2" stroke-dasharray="4 3" />
+              <!-- Chassi -->
+              <rect x="-32" y="-32" width="64" height="64" rx="6"
+                    fill="#1B2A41" stroke="#EAF2FF" stroke-opacity="0.65" stroke-width="1.8" />
+              <!-- Seta indicando a frente (+X do robô) -->
+              <path d="M 0 -22 L 8 -10 H 3 V 8 H -3 V -10 H -8 Z" fill="#00E0FF" />
+              <!-- Origem central -->
+              <circle cx="0" cy="0" r="2.5" fill="#FFCC00" />
+
+              <!-- Pontos das 4 câmeras -->
+              <g id="vizCamFL" class="viz-cam" transform="translate(-22 -22)">
+                <circle r="5.5" />
+                <text y="-9" text-anchor="middle">FL</text>
+              </g>
+              <g id="vizCamFR" class="viz-cam" transform="translate(22 -22)">
+                <circle r="5.5" />
+                <text y="-9" text-anchor="middle">FR</text>
+              </g>
+              <g id="vizCamBL" class="viz-cam" transform="translate(-22 22)">
+                <circle r="5.5" />
+                <text y="16" text-anchor="middle">BL</text>
+              </g>
+              <g id="vizCamBR" class="viz-cam" transform="translate(22 22)">
+                <circle r="5.5" />
+                <text y="16" text-anchor="middle">BR</text>
+              </g>
+            </g>
+          </svg>
+        </div>
+
+        <!-- Controles de Captura -->
+        <div class="capture-controls">
+          <div class="grid-2">
+            <label class="field">
+              <span>Rótulo do Estacionamento</span>
+              <input id="dockLabelInput" type="text" value="Pose 1 — Frente 0°" />
+            </label>
+            <label class="field">
+              <span>Orientação no Esquadro (° CCW)</span>
+              <div class="preset-row">
+                <input id="headingInput" type="number" step="1" value="0" class="mono" />
+                <div class="segmented">
+                  <button type="button" class="btn-chip active" data-deg="0">0°</button>
+                  <button type="button" class="btn-chip" data-deg="90">90°</button>
+                  <button type="button" class="btn-chip" data-deg="180">180°</button>
+                  <button type="button" class="btn-chip" data-deg="270">270°</button>
+                </div>
+              </div>
+            </label>
+          </div>
+
+          <div class="capture-bottom-row">
+            <label class="switch-toggle">
+              <input id="withBumpersCheck" type="checkbox" checked />
+              <span class="switch-track"></span>
+              <span>Robô com bumpers encostados (7G)</span>
+            </label>
+
+            <div class="actions-inline">
+              <button id="btnStartCapture" class="btn btn-primary" type="button">Iniciar Captura</button>
+              <button id="btnCommitCapture" class="btn btn-success" type="button" disabled>Confirmar Travadas</button>
+            </div>
+          </div>
+
+          <!-- Monitores ao vivo com anel de convergência -->
+          <div id="monitorsGrid" class="monitors-grid"></div>
         </div>
       </div>
-
-      <div id="monitorsGrid" class="monitors-grid"></div>
     </section>
 
-    <!-- ETAPA 3: SOLVER 2C + VALIDAÇÃO 8B & 8C -->
-    <section class="card">
+    <!-- ETAPA 3: SOLVER & TRAVAS 8B/8C -->
+    <section id="step-solve" class="card">
       <div class="card-header">
-        <h2>3. Solver Multi-Pose (2C) & Travas de Segurança (8B + 8C)</h2>
+        <div class="card-title-group">
+          <span class="step-badge">03</span>
+          <div>
+            <h2>Solver Global (2C) & Travas de Segurança (8B + 8C)</h2>
+            <p class="card-desc">Otimiza a pose extrínseca entre poses, valida desvio contra o CAD e cruza a pose real das câmeras.</p>
+          </div>
+        </div>
         <div class="actions-inline">
-          <button id="btnSolve" class="btn btn-primary">Calcular Solução Global (2C + 8B)</button>
-          <button id="btnCrossVal" class="btn btn-warning">Rodar Validação Cruzada (8C)</button>
+          <button id="btnSolve" class="btn btn-primary" type="button">Calcular Solução (2C + 8B)</button>
+          <button id="btnCrossVal" class="btn btn-gold" type="button">Validação Cruzada (8C)</button>
         </div>
       </div>
 
@@ -118,7 +251,9 @@
             </tr>
           </thead>
           <tbody id="resultsTableBody">
-            <tr><td colspan="7" class="empty-row">Capture ao menos 2 poses e clique em "Calcular Solução Global".</td></tr>
+            <tr>
+              <td colspan="7" class="empty-row">Capture ao menos 2 poses na etapa anterior e clique em "Calcular Solução".</td>
+            </tr>
           </tbody>
         </table>
       </div>
@@ -127,22 +262,28 @@
     </section>
 
     <!-- ETAPA 4: EXPORTAÇÃO 5C -->
-    <section class="card">
+    <section id="step-export" class="card">
       <div class="card-header">
-        <h2>4. Exportar StasisConstants.java (5C)</h2>
+        <div class="card-title-group">
+          <span class="step-badge">04</span>
+          <div>
+            <h2>Exportar StasisConstants.java (5C)</h2>
+            <p class="card-desc">Grava as constantes prontas para a WPILib 2027 e devolve as Limelights para a pipeline de competição.</p>
+          </div>
+        </div>
         <span id="exportLockBadge" class="pill pill-danger">Bloqueado até 8B e 8C passarem</span>
       </div>
 
       <div class="export-row">
         <label class="field flex-grow">
           <span>Caminho de destino no repositório do robô</span>
-          <input id="exportPathInput" type="text" />
+          <input id="exportPathInput" type="text" class="mono" />
         </label>
-        <button id="btnExport" class="btn btn-success" disabled>Gerar StasisConstants.java & Restaurar Pipeline</button>
-        <button id="btnCopyCode" class="btn btn-secondary hidden">Copiar Código</button>
+        <button id="btnExport" class="btn btn-success" type="button" disabled>Gerar StasisConstants.java</button>
+        <button id="btnCopyCode" class="btn btn-secondary hidden" type="button">Copiar Código</button>
       </div>
 
-      <pre id="codePreview" class="code-preview hidden"></pre>
+      <pre id="codePreview" class="code-preview mono hidden"></pre>
     </section>
   </main>
 

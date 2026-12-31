@@ -1,0 +1,75 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 340" width="320" height="340" role="img" aria-label="STASIS Logo">
+  <rect width="320" height="340" fill="#1B2A41" />
+
+  
+  <g transform="translate(32 0)">
+    <g fill="none" stroke="#2A9DF4" stroke-linecap="square">
+      <g stroke-width="4.5">
+        <path d="M48 88 V48 H88" />
+        <path d="M168 48 H208 V88" />
+        <path d="M48 168 V208 H88" />
+        <path d="M168 208 H208 V168" />
+      </g>
+      <g stroke-width="3">
+        <path d="M41 66 H55 M66 41 V55" />
+        <path d="M190 41 V55 M201 66 H215" />
+        <path d="M41 190 H55 M66 201 V215" />
+        <path d="M190 201 V215 M201 190 H215" />
+      </g>
+    </g>
+
+    <g transform="translate(128 128) rotate(45) translate(-71.5 -71.5)">
+      <g fill="#00E0FF">
+        <rect x="0" y="0" width="11" height="143" />
+        <rect x="132" y="0" width="11" height="143" />
+        <rect x="0" y="0" width="66" height="11" />
+        <rect x="77" y="0" width="66" height="11" />
+        <rect x="0" y="132" width="66" height="11" />
+        <rect x="77" y="132" width="66" height="11" />
+        <rect x="55" y="0" width="11" height="33" />
+        <rect x="22" y="22" width="22" height="11" />
+        <rect x="22" y="22" width="11" height="33" />
+        <rect x="110" y="22" width="11" height="44" />
+        <rect x="0" y="66" width="22" height="11" />
+        <rect x="121" y="66" width="22" height="11" />
+        <rect x="22" y="77" width="11" height="44" />
+        <rect x="110" y="88" width="11" height="33" />
+        <rect x="99" y="110" width="22" height="11" />
+        <rect x="77" y="110" width="11" height="33" />
+      </g>
+
+      <g fill="#2A9DF4">
+        <rect x="44" y="44" width="55" height="11" />
+        <rect x="44" y="88" width="55" height="11" />
+        <rect x="44" y="44" width="11" height="55" />
+        <rect x="88" y="44" width="11" height="55" />
+        <rect x="66" y="22" width="11" height="33" />
+        <rect x="66" y="22" width="33" height="11" />
+        <rect x="66" y="88" width="11" height="33" />
+        <rect x="44" y="110" width="33" height="11" />
+        <rect x="22" y="66" width="11" height="11" />
+        <rect x="110" y="66" width="11" height="11" />
+      </g>
+
+      <rect x="66" y="66" width="11" height="11" fill="#FFCC00" />
+    </g>
+  </g>
+
+  
+  <g transform="translate(-1 0)">
+    <g fill="none" stroke="#EAF2FF" stroke-width="6.5" stroke-linecap="butt">
+      
+      <path d="M80 272 C79 268.5 74 267 68 267 C60.5 267 56 270 56 275.5 C56 280.5 60.5 282.5 68 284.5 C76 286.5 81 289 81 294.5 C81 300 76 303 67.5 303 C60 303 55.5 300.5 54.5 297" />
+      
+      <path d="M95 267.25 H123 M109 267.25 V306" />
+      
+      <path d="M205 272 C204 268.5 199 267 193 267 C185.5 267 181 270 181 275.5 C181 280.5 185.5 282.5 193 284.5 C201 286.5 206 289 206 294.5 C206 300 201 303 192.5 303 C185 303 180.5 300.5 179.5 297" />
+      
+      <path d="M223 264 V306" />
+      
+      <path d="M265 272 C264 268.5 259 267 253 267 C245.5 267 241 270 241 275.5 C241 280.5 245.5 282.5 253 284.5 C261 286.5 266 289 266 294.5 C266 300 261 303 252.5 303 C245 303 240.5 300.5 239.5 297" />
+    </g>
+    
+    <path fill="#EAF2FF" d="M135 306 L147.8 264 H154.2 L167 306 H159.8 L151 276.5 L142.2 306 Z" />
+  </g>
+</svg>
