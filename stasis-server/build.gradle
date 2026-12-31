@@ -2,8 +2,45 @@ plugins {
     id 'application'
 }
 
+group = findProperty('stasisGroup') ?: 'frc.stasis'
+version = findProperty('stasisVersion') ?: '1.1.2'
+
+java {
+    toolchain {
+        languageVersion = JavaLanguageVersion.of(25)
+    }
+}
+
 application {
-    mainClass = 'frc.stasis.server.StasisMain'
+    applicationName = 'stasis-server'
+    mainClass = 'frc.stasis.server.StasisServerMain' // Ajuste se o nome da sua classe Main for outro
+    applicationDefaultJvmArgs = ['-Xmx512m', '-Dfile.encoding=UTF-8']
+}
+
+distributions {
+    main {
+        distributionBaseName = 'STASIS-Pit-Bundle'
+        contents {
+            // Inclui configurações de exemplo (robot.json e arenas)
+            from(rootProject.file('config')) {
+                into 'config'
+            }
+            // Inclui o manual de oficina e o README no pacote do pendrive
+            from(rootProject.file('docs/MANUAL_OFICINA.md')) {
+                into 'docs'
+            }
+            from(rootProject.file('README.md')) {
+                into '.'
+            }
+            // Inclui os launchers amigáveis de clique duplo
+            from(file('scripts')) {
+                into '.'
+                filePermissions {
+                    unix('rwxr-xr-x')
+                }
+            }
+        }
+    }
 }
 
 def osName = System.getProperty('os.name').toLowerCase(Locale.ROOT)

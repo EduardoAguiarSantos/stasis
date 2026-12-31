@@ -1,0 +1,56 @@
+name: Release STASIS
+
+on:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Java 25
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 25
+
+      - name: Gerar pacotes (packageRelease)
+        run: |
+          chmod +x gradlew
+          ./gradlew packageRelease --no-configuration-cache
+
+      - name: Preparar site do VendorDep (Pages)
+        run: |
+          mkdir -p build/pages
+          cp build/release/Stasis.json build/pages/
+          cp -r build/release/maven build/pages/
+
+      - name: Upload artefato do Pages
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: build/pages
+
+      - name: Publicar no GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
+
+      - name: Criar GitHub Release com o pacote de Pit
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "${{ github.ref_name }}" build/release/STASIS-Pit-Bundle-*.zip \
+            --title "STASIS ${{ github.ref_name }}" \
+            --generate-notes

@@ -2,7 +2,7 @@ subprojects {
     apply plugin: 'java'
 
     group = 'frc.stasis'
-    version = '1.0.0-SNAPSHOT'
+    version = '1.1.2'
 
     java {
         toolchain {
@@ -20,6 +20,33 @@ subprojects {
             name = 'WPILib Release'
             url = uri('https://frcmaven.wpi.edu/artifactory/release')
         }
+    }
+
+    tasks.register('packageRelease', Copy) {
+        group = 'distribution'
+        description = 'Gera todos os artefatos de release do STASIS (ZIP de Pit + Maven + VendorDep).'
+
+        dependsOn(
+            ':stasis-core:test',
+            ':stasis-core:publishAllPublicationsToStasisLocalRepoRepository',
+            ':stasis-server:distZip'
+        )
+
+        from(project(':stasis-server').layout.buildDirectory.dir('distributions')) {
+            include '*.zip'
+        }
+        from(file('vendordeps/Stasis.json.template')) {
+            rename { 'Stasis.json' }
+            expand(
+                stasisVersion: findProperty('stasisVersion') ?: '1.0.0',
+                stasisFrcYear: findProperty('stasisFrcYear') ?: '2027'
+            )
+        }
+        from(project(':stasis-core').layout.buildDirectory.dir('maven-repo')) {
+            into 'maven'
+        }
+
+        into layout.buildDirectory.dir('release')
     }
 
     tasks.withType(JavaCompile).configureEach {

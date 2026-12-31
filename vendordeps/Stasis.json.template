@@ -1,0 +1,20 @@
+{
+  "fileName": "Stasis.json",
+  "name": "STASIS",
+  "version": "${stasisVersion}",
+  "frcYear": "${stasisFrcYear}",
+  "uuid": "9c4f8b2a-7e31-4d6e-9a10-5b8d2c3f4101",
+  "mavenUrls": [
+    "https://eduardoaguiarsantos.github.io/stasis/maven/"
+  ],
+  "jsonUrl": "https://eduardoaguiarsantos.github.io/stasis/Stasis.json",
+  "javaDependencies": [
+    {
+      "groupId": "frc.stasis",
+      "artifactId": "stasis-core",
+      "version": "${stasisVersion}"
+    }
+  ],
+  "jniDependencies": [],
+  "cppDependencies": []
+}

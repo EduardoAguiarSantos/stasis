@@ -1,5 +1,50 @@
 plugins {
     id 'java-library'
+    id 'maven-publish'
+}
+
+group = findProperty('stasisGroup') ?: 'frc.stasis'
+version = findProperty('stasisVersion') ?: '1.1.2'
+
+java {
+    toolchain {
+        languageVersion = JavaLanguageVersion.of(25)
+    }
+    withSourcesJar()
+    withJavadocJar()
+}
+
+tasks.withType(Javadoc).configureEach {
+    options.encoding = 'UTF-8'
+    options.addStringOption('Xdoclint:none', '-quiet')
+}
+
+publishing {
+    publications {
+        mavenJava(MavenPublication) {
+            from components.java
+            artifactId = 'stasis-core'
+
+            pom {
+                name = 'STASIS Core'
+                description = 'Biblioteca matemática e extrínseca de calibração de câmeras AprilTag para FRC.'
+                licenses {
+                    license {
+                        name = 'MIT License'
+                        url = 'https://opensource.org/licenses/MIT'
+                    }
+                }
+            }
+        }
+    }
+
+    repositories {
+        // Gera um repositório Maven estático dentro do projeto (ideal para GitHub Pages / Pit offline)
+        maven {
+            name = 'StasisLocalRepo'
+            url = layout.buildDirectory.dir('maven-repo')
+        }
+    }
 }
 
 dependencies {
