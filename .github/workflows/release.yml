@@ -37,6 +37,7 @@ jobs:
       - name: Preparar site do VendorDep (Pages)
         run: |
           mkdir -p build/pages
+          cp docs/index.html build/pages/index.html
           cp build/release/Stasis.json build/pages/
           cp -r build/release/maven build/pages/
 
