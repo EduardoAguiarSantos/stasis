@@ -30,7 +30,9 @@ jobs:
       - name: Gerar pacotes (packageRelease)
         run: |
           chmod +x gradlew
-          ./gradlew packageRelease --no-configuration-cache
+          ./gradlew clean packageRelease --no-configuration-cache \
+            -PstasisVersion="${GITHUB_REF_NAME#v}" \
+            -PstasisFrcYear=2027
 
       - name: Preparar site do VendorDep (Pages)
         run: |
