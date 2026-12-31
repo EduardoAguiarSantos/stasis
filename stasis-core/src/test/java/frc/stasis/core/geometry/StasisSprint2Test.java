@@ -1,0 +1,185 @@
+package frc.stasis.core.geometry;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import frc.stasis.core.export.FmapGenerator;
+import frc.stasis.core.export.JavaConstantsGenerator;
+import frc.stasis.core.filter.OutlierRejector;
+import frc.stasis.core.filter.StasisConvergenceMonitor;
+import frc.stasis.core.model.ArenaProfile;
+import frc.stasis.core.model.CadPrior;
+import frc.stasis.core.model.CalibrationResult;
+import frc.stasis.core.model.CameraSlot;
+import frc.stasis.core.model.CameraWorldObservation;
+import frc.stasis.core.model.DockPoseSpec;
+import frc.stasis.core.model.DockingJigSpec;
+import frc.stasis.core.model.PoseCapture;
+import frc.stasis.core.model.RobotGeometry;
+import frc.stasis.core.model.VisionSourceMode;
+import frc.stasis.core.solver.CalibrationValidator;
+import frc.stasis.core.solver.MultiPoseSolver;
+import java.io.IOException;
+import java.util.List;
+import java.util.Map;
+import java.util.Random;
+import org.junit.jupiter.api.Test;
+import org.wpilib.math.geometry.Pose2d;
+import org.wpilib.math.geometry.Pose3d;
+import org.wpilib.math.geometry.Rotation2d;
+import org.wpilib.math.geometry.Rotation3d;
+import org.wpilib.math.geometry.Transform3d;
+import org.wpilib.math.geometry.Translation3d;
+import org.wpilib.math.util.Units;
+
+class StasisSprint2Test {
+
+  @Test
+  void convergenceMonitorLocksDespiteNoiseAnd180DegreeOutlierSpikes() {
+    StasisConvergenceMonitor monitor = new StasisConvergenceMonitor(
+        CameraSlot.FL,
+        new StasisConvergenceMonitor.Config(
+            50, 25, 0.002, 0.25, 0.8, OutlierRejector.Config.defaults()));
+
+    Pose3d trueCamPose = new Pose3d(
+        new Translation3d(1.75, 2.10, 0.42),
+        new Rotation3d(0.02, -0.30, 0.45));
+
+    Random rng = new Random(42L);
+    double t = 0.0;
+    for (int i = 0; i < 120 && !monitor.isLocked(); i++) {
+      t += 0.02; // 50 Hz
+      Pose3d samplePose;
+      if (i == 20 || i == 35 || i == 55) {
+        // Injeta glitch violento (flip de 180 deg + salto de 1.2 m)
+        samplePose = new Pose3d(
+            trueCamPose.getTranslation().plus(new Translation3d(1.2, -0.8, 0.5)),
+            trueCamPose.getRotation().rotateBy(new Rotation3d(0.0, 0.0, Math.PI)));
+      } else {
+        samplePose = new Pose3d(
+            trueCamPose.getTranslation().plus(new Translation3d(
+                rng.nextGaussian() * 0.0004,
+                rng.nextGaussian() * 0.0004,
+                rng.nextGaussian() * 0.0004)),
+            trueCamPose.getRotation().rotateBy(new Rotation3d(
+                Units.degreesToRadians(rng.nextGaussian() * 0.04),
+                Units.degreesToRadians(rng.nextGaussian() * 0.04),
+                Units.degreesToRadians(rng.nextGaussian() * 0.04))));
+      }
+
+      monitor.update(new CameraWorldObservation(
+          CameraSlot.FL, t, samplePose, 2, 0.05, 1.4, VisionSourceMode.MEGATAG1_FMAP));
+    }
+
+    assertTrue(monitor.isLocked(), "Monitor deveria travar mesmo após outliers.");
+    PoseCapture cap = monitor.buildLockedCapture(
+        new DockPoseSpec("Pose 1", Rotation2d.ZERO, true), Pose3d.ZERO).orElseThrow();
+
+    double posErrMm = cap.meanCameraPoseInWorld().getTranslation()
+        .getDistance(trueCamPose.getTranslation()) * 1000.0;
+    assertTrue(posErrMm < 1.5, "Erro médio após rejeição de outliers deveria ser < 1.5 mm, foi " + posErrMm);
+  }
+
+  @Test
+  void multiPoseSolverDetectsMisalignedDockAndValidatorBlocks() {
+    RobotGeometry robot = new RobotGeometry(0.75, 0.70, 0.08);
+    DockingJigSpec jig = new DockingJigSpec("pit", new Pose2d(1.0, 1.0, Rotation2d.ZERO));
+    Transform3d trueRobotToCam = new Transform3d(
+        new Translation3d(0.28, 0.15, 0.40),
+        new Rotation3d(0.0, Units.degreesToRadians(-18.0), Units.degreesToRadians(12.0)));
+
+    DockPoseSpec p1Spec = new DockPoseSpec("Pose 0 deg", Rotation2d.fromDegrees(0), true);
+    DockPoseSpec p2Spec = new DockPoseSpec("Pose 90 deg", Rotation2d.fromDegrees(90), true);
+
+    Pose3d r1 = DockOriginCalculator.computeRobotPose3d(jig, robot, p1Spec);
+    Pose3d r2Nominal = DockOriginCalculator.computeRobotPose3d(jig, robot, p2Spec);
+    // Simula erro físico: na Pose 2 o robô ficou 2.5 cm fora do esquadro!
+    Pose3d r2Actual = new Pose3d(
+        r2Nominal.getTranslation().plus(new Translation3d(0.025, 0.0, 0.0)),
+        r2Nominal.getRotation());
+
+    PoseCapture c1 = new PoseCapture(
+        p1Spec, r1, r1.transformBy(trueRobotToCam), 0.001, 0.001, 45, VisionSourceMode.MEGATAG1_FMAP);
+    PoseCapture c2 = new PoseCapture(
+        p2Spec, r2Nominal, r2Actual.transformBy(trueRobotToCam), 0.001, 0.001, 45, VisionSourceMode.MEGATAG1_FMAP);
+
+    MultiPoseSolver.SolverOutput solved = MultiPoseSolver.solve(List.of(c1, c2));
+    assertTrue(solved.maxPosResidualMeters() > 0.010, "Deveria acusar resíduo inter-pose relevante.");
+
+    CalibrationValidator validator = new CalibrationValidator(CalibrationValidator.Policy.defaults());
+    CalibrationResult result = validator.validateCamera(
+        CameraSlot.FL,
+        solved,
+        new CadPrior(trueRobotToCam, 0.08, 10.0),
+        2);
+
+    assertFalse(result.approved(), "Validador deve bloquear calibração quando há resíduo alto.");
+  }
+
+  @Test
+  void validatorEnforces8BCadPriorAnd8CCrossValidationAndGeneratesOutputs() throws IOException {
+    CalibrationValidator validator = new CalibrationValidator(CalibrationValidator.Policy.defaults());
+
+    Transform3d solvedTransform = new Transform3d(
+        new Translation3d(0.285, 0.145, 0.410),
+        new Rotation3d(0.0, Units.degreesToRadians(-18.0), Units.degreesToRadians(15.0)));
+
+    MultiPoseSolver.SolverOutput cleanSolve = new MultiPoseSolver.SolverOutput(
+        solvedTransform, 0.002, 0.12, List.of());
+
+    // 8B: CAD muito longe (15 cm de diferença) -> bloqueado
+    CadPrior farCad = new CadPrior(
+        new Transform3d(new Translation3d(0.10, 0.145, 0.410), solvedTransform.getRotation()),
+        0.08, 10.0);
+    assertFalse(validator.validateCamera(CameraSlot.FL, cleanSolve, farCad, 2).approved());
+
+    // 8B: CAD dentro da tolerância -> aprovado
+    CadPrior closeCad = new CadPrior(
+        new Transform3d(new Translation3d(0.280, 0.148, 0.412), solvedTransform.getRotation()),
+        0.08, 10.0);
+    CalibrationResult approved = validator.validateCamera(CameraSlot.FL, cleanSolve, closeCad, 2);
+    assertTrue(approved.approved());
+
+    // 8C: Validação cruzada entre FL e FR
+    Pose3d expectedRobot = new Pose3d(1.5, 1.5, 0.0, Rotation3d.ZERO);
+    var crossOk = validator.validateCrossCameraAgreement(
+        expectedRobot,
+        Map.of(
+            CameraSlot.FL, new Pose3d(1.503, 1.498, 0.0, Rotation3d.ZERO),
+            CameraSlot.FR, new Pose3d(1.497, 1.502, 0.0, Rotation3d.ZERO)));
+    assertTrue(crossOk.passed());
+
+    var crossBad = validator.validateCrossCameraAgreement(
+        expectedRobot,
+        Map.of(
+            CameraSlot.FL, new Pose3d(1.502, 1.500, 0.0, Rotation3d.ZERO),
+            CameraSlot.FR, new Pose3d(1.540, 1.500, 0.0, Rotation3d.ZERO)));
+    assertFalse(crossBad.passed());
+
+    // Exportação .fmap (4C) e StasisConstants.java (5C)
+    ArenaProfile arena = new ArenaProfile(
+        "painel-pit", "v1", "apriltag3_36h11_classic", 165.1,
+        new DockingJigSpec("pit-corner", new Pose2d(0.0, 0.0, Rotation2d.ZERO)),
+        List.of(new ArenaProfile.TagSpec(
+            1,
+            new Pose3d(2.0, 0.5, 0.60, new Rotation3d(0.0, 0.0, Math.PI)),
+            null)));
+
+    String fmap = FmapGenerator.toFmapJson(arena);
+    assertTrue(fmap.contains("\"apriltag3_36h11_classic\""));
+    assertTrue(fmap.contains("\"fiducials\""));
+    assertEquals(16, FmapGenerator.poseToRowMajorMatrix16(arena.tags().get(0).poseInArena()).length);
+
+    String javaSrc = JavaConstantsGenerator.generateSource(
+        "frc.robot.generated", arena, List.of(approved));
+    assertTrue(javaSrc.contains("import org.wpilib.math.geometry.Transform3d;"));
+    assertTrue(javaSrc.contains("public static final CameraCalibration LIMELIGHT_FL"));
+
+    // Garante que exportar resultado reprovado lança exceção
+    CalibrationResult rejected = validator.validateCamera(CameraSlot.FL, cleanSolve, farCad, 2);
+    assertThrows(IllegalStateException.class, () ->
+        JavaConstantsGenerator.generateSource("frc.robot.generated", arena, List.of(rejected)));
+  }
+}

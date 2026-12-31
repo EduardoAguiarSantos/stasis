@@ -1,0 +1,32 @@
+{
+  "name": "oficina-360",
+  "version": "v1.0",
+  "tagFamily": "apriltag3_36h11_classic",
+  "defaultTagSizeMillimeters": 165.1,
+  "jig": {
+    "id": "pit-esquadro-l",
+    "cornerPoseInWorld": {
+      "xMeters": 0.0,
+      "yMeters": 0.0,
+      "yawDeg": 0.0
+    }
+  },
+  "tags": [
+    {
+      "id": 1,
+      "poseInArena": { "xMeters": 2.000, "yMeters": 0.150, "zMeters": 0.550, "rollDeg": 0.0, "pitchDeg": 0.0, "yawDeg": 180.0 }
+    },
+    {
+      "id": 2,
+      "poseInArena": { "xMeters": 2.000, "yMeters": 0.750, "zMeters": 0.550, "rollDeg": 0.0, "pitchDeg": 0.0, "yawDeg": 180.0 }
+    },
+    {
+      "id": 3,
+      "poseInArena": { "xMeters": 2.000, "yMeters": 0.150, "zMeters": 1.050, "rollDeg": 0.0, "pitchDeg": 0.0, "yawDeg": 180.0 }
+    },
+    {
+      "id": 4,
+      "poseInArena": { "xMeters": 2.000, "yMeters": 0.750, "zMeters": 1.050, "rollDeg": 0.0, "pitchDeg": 0.0, "yawDeg": 180.0 }
+    }
+  ]
+}

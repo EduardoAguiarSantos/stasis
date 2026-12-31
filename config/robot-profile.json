@@ -1,0 +1,47 @@
+{
+  "robotName": "FRC-2027-Robot",
+  "teamNumber": 9999,
+  "calibrationPipelineIndex": 9,
+  "competitionPipelineIndex": 0,
+  "generatedJavaPackage": "frc.robot.generated",
+  "generatedJavaOutputPath": "../robot/src/main/java/frc/robot/generated/StasisConstants.java",
+  "geometry": {
+    "frameLengthMeters": 0.74,
+    "frameWidthMeters": 0.74,
+    "bumperThicknessMeters": 0.085
+  },
+  "cameras": [
+    {
+      "slot": "FL",
+      "host": "limelight-fl.local",
+      "cadPrior": {
+        "nominalRobotToCameraNwu": {
+          "xMeters": 0.285,
+          "yMeters": 0.190,
+          "zMeters": 0.410,
+          "rollDeg": 0.0,
+          "pitchDeg": -18.0,
+          "yawDeg": 15.0
+        },
+        "maxPositionDeltaMeters": 0.08,
+        "maxRotationDeltaDegrees": 10.0
+      }
+    },
+    {
+      "slot": "FR",
+      "host": "limelight-fr.local",
+      "cadPrior": {
+        "nominalRobotToCameraNwu": {
+          "xMeters": 0.285,
+          "yMeters": -0.190,
+          "zMeters": 0.410,
+          "rollDeg": 0.0,
+          "pitchDeg": -18.0,
+          "yawDeg": -15.0
+        },
+        "maxPositionDeltaMeters": 0.08,
+        "maxRotationDeltaDegrees": 10.0
+      }
+    }
+  ]
+}

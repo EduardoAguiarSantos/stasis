@@ -1,0 +1,23 @@
+plugins {
+    id 'java-library'
+}
+
+dependencies {
+    // WPILib 2027 Math (Pose3d, Transform3d, Rotation3d, Quaternion, Units)
+    api "org.wpilib.wpimath:wpimath-java:${wpilibVersion}"
+    api "org.wpilib.wpiunits:wpiunits-java:${wpilibVersion}"
+    api "org.wpilib.wpiutil:wpiutil-java:${wpilibVersion}"
+
+    // Dependência transitiva de Protobuf exigida por Translation2d/3d, Pose2d/3d e Rotation2d/3d
+    api "us.hebi.quickbuf:quickbuf-runtime:1.3.3"
+
+    // EJML para Média de Markley (autovetores) e Otimização SE(3)
+    api "org.ejml:ejml-simple:${ejmlVersion}"
+
+    // Serialização de perfis de arena e robô
+    api "com.fasterxml.jackson.core:jackson-databind:${jacksonVersion}"
+
+    testImplementation platform("org.junit:junit-bom:${junitVersion}")
+    testImplementation 'org.junit.jupiter:junit-jupiter'
+    testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
+}

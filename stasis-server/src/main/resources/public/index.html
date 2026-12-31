@@ -1,0 +1,151 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>STASIS — Calibração Extrínseca FRC</title>
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <span class="logo-dot"></span>
+      <div>
+        <h1>STASIS <small>v1.0</small></h1>
+        <span id="robotTitle" class="subtitle">Carregando...</span>
+      </div>
+    </div>
+    <div class="status-pills">
+      <span id="modePill" class="pill pill-neutral">—</span>
+      <span id="ntPill" class="pill pill-danger">NT4 Desconectado</span>
+      <span id="phasePill" class="pill pill-accent">IDLE</span>
+    </div>
+  </header>
+
+  <main class="container">
+    <div id="toast" class="toast hidden"></div>
+
+    <!-- ETAPA 1: CONFIGURAÇÃO -->
+    <section class="card">
+      <div class="card-header">
+        <h2>1. Configuração da Sessão & Arena</h2>
+        <div class="actions-inline">
+          <button id="btnDownloadFmap" class="btn btn-secondary">Baixar .fmap</button>
+          <button id="btnSyncFmap" class="btn btn-secondary">Sincronizar .fmap nas Limelights</button>
+        </div>
+      </div>
+      <div class="grid-3">
+        <label class="field">
+          <span>Perfil de Arena (4C)</span>
+          <select id="arenaSelect"></select>
+        </label>
+        <label class="field">
+          <span>Fonte de Visão</span>
+          <select id="sourceModeSelect">
+            <option value="MEGATAG1_FMAP">MegaTag1 + .fmap (Primário)</option>
+            <option value="RAW_TAGS_EMERGENCY">Raw Tags Locais (Emergência)</option>
+          </select>
+        </label>
+        <div class="field">
+          <span>Câmeras Ativas (7C)</span>
+          <div id="cameraCheckboxes" class="checkbox-row"></div>
+        </div>
+      </div>
+      <div class="card-footer">
+        <button id="btnConfigure" class="btn btn-primary">Aplicar / Reiniciar Sessão</button>
+      </div>
+    </section>
+
+    <!-- ETAPA 2: COLETA MULTI-POSE (MODO STASIS 3C) -->
+    <section class="card">
+      <div class="card-header">
+        <h2>2. Coleta Multi-Pose (Modo Stasis 3C)</h2>
+        <span id="poseCountsSummary" class="muted">Nenhuma pose capturada ainda</span>
+      </div>
+
+      <div class="grid-4">
+        <label class="field">
+          <span>Rótulo do Estacionamento</span>
+          <input id="dockLabelInput" type="text" value="Pose 1 — Frente 0°" />
+        </label>
+        <label class="field">
+          <span>Orientação no Esquadro (°)</span>
+          <div class="preset-row">
+            <input id="headingInput" type="number" step="1" value="0" />
+            <button type="button" class="btn-chip" data-deg="0">0°</button>
+            <button type="button" class="btn-chip" data-deg="90">90°</button>
+            <button type="button" class="btn-chip" data-deg="180">180°</button>
+            <button type="button" class="btn-chip" data-deg="270">270°</button>
+          </div>
+        </label>
+        <label class="field checkbox-field">
+          <span>Bumpers (7G)</span>
+          <label class="toggle">
+            <input id="withBumpersCheck" type="checkbox" checked />
+            <span>Com bumpers encostados</span>
+          </label>
+        </label>
+        <div class="field actions-end">
+          <button id="btnStartCapture" class="btn btn-primary">Iniciar Captura</button>
+          <button id="btnCommitCapture" class="btn btn-success" disabled>Confirmar Travadas</button>
+        </div>
+      </div>
+
+      <div id="monitorsGrid" class="monitors-grid"></div>
+    </section>
+
+    <!-- ETAPA 3: SOLVER 2C + VALIDAÇÃO 8B & 8C -->
+    <section class="card">
+      <div class="card-header">
+        <h2>3. Solver Multi-Pose (2C) & Travas de Segurança (8B + 8C)</h2>
+        <div class="actions-inline">
+          <button id="btnSolve" class="btn btn-primary">Calcular Solução Global (2C + 8B)</button>
+          <button id="btnCrossVal" class="btn btn-warning">Rodar Validação Cruzada (8C)</button>
+        </div>
+      </div>
+
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Câmera</th>
+              <th>Poses</th>
+              <th>NWU [X, Y, Z] (m)</th>
+              <th>NWU [R, P, Y] (°)</th>
+              <th>Resíduo 2C</th>
+              <th>Delta CAD (8B)</th>
+              <th>Status</th>
+            </tr>
+          </thead>
+          <tbody id="resultsTableBody">
+            <tr><td colspan="7" class="empty-row">Capture ao menos 2 poses e clique em "Calcular Solução Global".</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div id="crossValBox" class="crossval-box hidden"></div>
+    </section>
+
+    <!-- ETAPA 4: EXPORTAÇÃO 5C -->
+    <section class="card">
+      <div class="card-header">
+        <h2>4. Exportar StasisConstants.java (5C)</h2>
+        <span id="exportLockBadge" class="pill pill-danger">Bloqueado até 8B e 8C passarem</span>
+      </div>
+
+      <div class="export-row">
+        <label class="field flex-grow">
+          <span>Caminho de destino no repositório do robô</span>
+          <input id="exportPathInput" type="text" />
+        </label>
+        <button id="btnExport" class="btn btn-success" disabled>Gerar StasisConstants.java & Restaurar Pipeline</button>
+        <button id="btnCopyCode" class="btn btn-secondary hidden">Copiar Código</button>
+      </div>
+
+      <pre id="codePreview" class="code-preview hidden"></pre>
+    </section>
+  </main>
+
+  <script src="/app.js"></script>
+</body>
+</html>

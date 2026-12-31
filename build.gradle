@@ -1,0 +1,39 @@
+subprojects {
+    apply plugin: 'java'
+
+    group = 'frc.stasis'
+    version = '1.0.0-SNAPSHOT'
+
+    java {
+        toolchain {
+            languageVersion = JavaLanguageVersion.of(25)
+        }
+    }
+
+    repositories {
+        mavenCentral()
+        maven {
+            name = 'WPILib Development'
+            url = uri('https://frcmaven.wpi.edu/artifactory/development')
+        }
+        maven {
+            name = 'WPILib Release'
+            url = uri('https://frcmaven.wpi.edu/artifactory/release')
+        }
+    }
+
+    tasks.withType(JavaCompile).configureEach {
+        options.encoding = 'UTF-8'
+        options.release = 25
+    }
+
+    test {
+        useJUnitPlatform()
+        testLogging {
+            events 'passed', 'skipped', 'failed'
+            exceptionFormat = 'full'
+            showCauses = true
+            showExceptions = true
+        }
+    }
+}

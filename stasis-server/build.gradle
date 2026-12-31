@@ -1,0 +1,59 @@
+plugins {
+    id 'application'
+}
+
+application {
+    mainClass = 'frc.stasis.server.StasisMain'
+}
+
+def osName = System.getProperty('os.name').toLowerCase(Locale.ROOT)
+def osArch = System.getProperty('os.arch').toLowerCase(Locale.ROOT)
+def nativeClassifier =
+    osName.contains('win') ? 'windowsx86-64' :
+    osName.contains('mac') ? 'osxuniversal' :
+    (osArch.contains('aarch64') || osArch.contains('arm64')) ? 'linuxarm64' : 'linuxx86-64'
+
+configurations {
+    wpilibNatives
+}
+
+dependencies {
+    implementation project(':stasis-core')
+
+    // NetworkTables 4 (WPILib 2027)
+    implementation "org.wpilib.ntcore:ntcore-java:${wpilibVersion}"
+    implementation "org.wpilib.wpinet:wpinet-java:${wpilibVersion}"
+
+    // Nativos JNI (agora empacotados nos artefatos -cpp@zip)
+    wpilibNatives "org.wpilib.ntcore:ntcore-cpp:${wpilibVersion}:${nativeClassifier}@zip"
+    wpilibNatives "org.wpilib.wpinet:wpinet-cpp:${wpilibVersion}:${nativeClassifier}@zip"
+    wpilibNatives "org.wpilib.wpiutil:wpiutil-cpp:${wpilibVersion}:${nativeClassifier}@zip"
+
+    // Web UI embutida (6C)
+    implementation "io.javalin:javalin:${javalinVersion}"
+    implementation "org.slf4j:slf4j-simple:${slf4jVersion}"
+
+    testImplementation platform("org.junit:junit-bom:${junitVersion}")
+    testImplementation 'org.junit.jupiter:junit-jupiter'
+    testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
+}
+
+def nativesDir = layout.buildDirectory.dir('natives')
+
+tasks.register('extractWpilibNatives', Copy) {
+    from { configurations.wpilibNatives.collect { zipTree(it) } }
+    include '**/*.so', '**/*.dll', '**/*.dylib'
+    includeEmptyDirs = false
+    eachFile { it.path = it.name }
+    into nativesDir
+}
+
+tasks.named('run') {
+    dependsOn 'extractWpilibNatives'
+    jvmArgs "-Djava.library.path=${nativesDir.get().asFile.absolutePath}"
+}
+
+tasks.named('test') {
+    dependsOn 'extractWpilibNatives'
+    jvmArgs "-Djava.library.path=${nativesDir.get().asFile.absolutePath}"
+}
