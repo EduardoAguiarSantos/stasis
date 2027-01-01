@@ -3,7 +3,7 @@ plugins {
 }
 
 group = findProperty('stasisGroup') ?: 'frc.stasis'
-version = findProperty('stasisVersion') ?: '1.1.2'
+version = findProperty('stasisVersion') ?: '1.2.4'
 
 java {
     toolchain {
@@ -13,34 +13,12 @@ java {
 
 application {
     applicationName = 'stasis-server'
-    mainClass = 'frc.stasis.server.StasisServerMain' // Ajuste se o nome da sua classe Main for outro
-    applicationDefaultJvmArgs = ['-Xmx512m', '-Dfile.encoding=UTF-8']
-}
-
-distributions {
-    main {
-        distributionBaseName = 'STASIS-Pit-Bundle'
-        contents {
-            // Inclui configurações de exemplo (robot.json e arenas)
-            from(rootProject.file('config')) {
-                into 'config'
-            }
-            // Inclui o manual de oficina e o README no pacote do pendrive
-            from(rootProject.file('docs/MANUAL_OFICINA.md')) {
-                into 'docs'
-            }
-            from(rootProject.file('README.md')) {
-                into '.'
-            }
-            // Inclui os launchers amigáveis de clique duplo
-            from(file('scripts')) {
-                into '.'
-                filePermissions {
-                    unix('rwxr-xr-x')
-                }
-            }
-        }
-    }
+    mainClass = 'frc.stasis.server.StasisServerMain'
+    applicationDefaultJvmArgs = [
+        '-Xmx512m',
+        '-Dfile.encoding=UTF-8',
+        '--enable-native-access=ALL-UNNAMED'
+    ]
 }
 
 def osName = System.getProperty('os.name').toLowerCase(Locale.ROOT)
@@ -52,6 +30,9 @@ def nativeClassifier =
 
 configurations {
     wpilibNatives
+    wpilibNativesWindows
+    wpilibNativesLinuxX64
+    wpilibNativesMac
 }
 
 dependencies {
@@ -61,10 +42,27 @@ dependencies {
     implementation "org.wpilib.ntcore:ntcore-java:${wpilibVersion}"
     implementation "org.wpilib.wpinet:wpinet-java:${wpilibVersion}"
 
-    // Nativos JNI (agora empacotados nos artefatos -cpp@zip)
+    // Nativos JNI da maquina local (para ./gradlew run e test)
     wpilibNatives "org.wpilib.ntcore:ntcore-cpp:${wpilibVersion}:${nativeClassifier}@zip"
     wpilibNatives "org.wpilib.wpinet:wpinet-cpp:${wpilibVersion}:${nativeClassifier}@zip"
     wpilibNatives "org.wpilib.wpiutil:wpiutil-cpp:${wpilibVersion}:${nativeClassifier}@zip"
+    wpilibNatives "org.wpilib.datalog:datalog-cpp:${wpilibVersion}:${nativeClassifier}@zip"
+
+    // Nativos JNI multiplataforma (empacotados no STASIS-Pit-Bundle.zip)
+    wpilibNativesWindows "org.wpilib.ntcore:ntcore-cpp:${wpilibVersion}:windowsx86-64@zip"
+    wpilibNativesWindows "org.wpilib.wpinet:wpinet-cpp:${wpilibVersion}:windowsx86-64@zip"
+    wpilibNativesWindows "org.wpilib.wpiutil:wpiutil-cpp:${wpilibVersion}:windowsx86-64@zip"
+    wpilibNativesWindows "org.wpilib.datalog:datalog-cpp:${wpilibVersion}:windowsx86-64@zip"
+
+    wpilibNativesLinuxX64 "org.wpilib.ntcore:ntcore-cpp:${wpilibVersion}:linuxx86-64@zip"
+    wpilibNativesLinuxX64 "org.wpilib.wpinet:wpinet-cpp:${wpilibVersion}:linuxx86-64@zip"
+    wpilibNativesLinuxX64 "org.wpilib.wpiutil:wpiutil-cpp:${wpilibVersion}:linuxx86-64@zip"
+    wpilibNativesLinuxX64 "org.wpilib.datalog:datalog-cpp:${wpilibVersion}:linuxx86-64@zip"
+
+    wpilibNativesMac "org.wpilib.ntcore:ntcore-cpp:${wpilibVersion}:osxuniversal@zip"
+    wpilibNativesMac "org.wpilib.wpinet:wpinet-cpp:${wpilibVersion}:osxuniversal@zip"
+    wpilibNativesMac "org.wpilib.wpiutil:wpiutil-cpp:${wpilibVersion}:osxuniversal@zip"
+    wpilibNativesMac "org.wpilib.datalog:datalog-cpp:${wpilibVersion}:osxuniversal@zip"
 
     // Web UI embutida (6C)
     implementation "io.javalin:javalin:${javalinVersion}"
@@ -78,6 +76,7 @@ dependencies {
 def nativesDir = layout.buildDirectory.dir('natives')
 
 tasks.register('extractWpilibNatives', Copy) {
+    duplicatesStrategy = DuplicatesStrategy.EXCLUDE
     from { configurations.wpilibNatives.collect { zipTree(it) } }
     include '**/*.so', '**/*.dll', '**/*.dylib'
     includeEmptyDirs = false
@@ -85,12 +84,61 @@ tasks.register('extractWpilibNatives', Copy) {
     into nativesDir
 }
 
+tasks.register('extractBundleNatives', Sync) {
+    duplicatesStrategy = DuplicatesStrategy.EXCLUDE
+    includeEmptyDirs = false
+    into layout.buildDirectory.dir('bundle-natives')
+
+    from({ configurations.wpilibNativesWindows.collect { zipTree(it) } }) {
+        include '**/*.dll'
+        eachFile { it.path = "windows/${it.name}" }
+    }
+    from({ configurations.wpilibNativesLinuxX64.collect { zipTree(it) } }) {
+        include '**/*.so'
+        eachFile { it.path = "linux/${it.name}" }
+    }
+    from({ configurations.wpilibNativesMac.collect { zipTree(it) } }) {
+        include '**/*.dylib'
+        eachFile { it.path = "mac/${it.name}" }
+    }
+}
+
+distributions {
+    main {
+        distributionBaseName = 'STASIS-Pit-Bundle'
+        contents {
+            // Inclui configuracoes de exemplo (robot.json e arenas)
+            from(rootProject.file('config')) {
+                into 'config'
+            }
+            // Inclui os nativos JNI multiplataforma para NT4 real no Pit
+            from(tasks.named('extractBundleNatives')) {
+                into 'natives'
+            }
+            // Inclui o manual de oficina e o README no pacote do pendrive
+            from(rootProject.file('docs/MANUAL_OFICINA.md')) {
+                into 'docs'
+            }
+            from(rootProject.file('README.md')) {
+                into '.'
+            }
+            // Inclui os launchers amigaveis de clique duplo
+            from(file('scripts')) {
+                into '.'
+                filePermissions {
+                    unix('rwxr-xr-x')
+                }
+            }
+        }
+    }
+}
+
 tasks.named('run') {
     dependsOn 'extractWpilibNatives'
-    jvmArgs "-Djava.library.path=${nativesDir.get().asFile.absolutePath}"
+    jvmArgs "-Djava.library.path=${nativesDir.get().asFile.absolutePath}", '--enable-native-access=ALL-UNNAMED'
 }
 
 tasks.named('test') {
     dependsOn 'extractWpilibNatives'
-    jvmArgs "-Djava.library.path=${nativesDir.get().asFile.absolutePath}"
+    jvmArgs "-Djava.library.path=${nativesDir.get().asFile.absolutePath}", '--enable-native-access=ALL-UNNAMED'
 }

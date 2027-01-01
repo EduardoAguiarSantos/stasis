@@ -33,10 +33,10 @@ import java.util.concurrent.TimeUnit;
  *   <li>{@code --nt-server=127.0.0.1}: sobrescreve o endereço do servidor NetworkTables 4.</li>
  * </ul>
  */
-public final class StasisMain {
+public final class StasisServerMain {
   private static final int DEFAULT_PORT = 5808;
 
-  private StasisMain() {}
+  private StasisServerMain() {}
 
   public static void main(String[] args) throws IOException {
     boolean simMode = false;
@@ -108,7 +108,7 @@ public final class StasisMain {
 
     app.start(port);
     System.out.println("===================================================");
-    System.out.println(" STASIS v1.0 ativo em http://localhost:" + port);
+    System.out.println(" STASIS ativo em http://localhost:" + port);
     System.out.println(" Robô: " + robotProfile.robotName()
         + " | Modo: " + (simMode ? "SIMULAÇÃO (--sim)" : "REAL (NT4 Team " + robotProfile.teamNumber() + ")"));
     System.out.println(" Config dir: " + configDir.toAbsolutePath().normalize());
