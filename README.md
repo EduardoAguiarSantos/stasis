@@ -7,6 +7,7 @@
   <p>
     <img src="https://img.shields.io/badge/Java-25-2A9DF4?style=flat-square" alt="Java 25" />
     <img src="https://img.shields.io/badge/WPILib-2027-00E0FF?style=flat-square" alt="WPILib 2027" />
+    <img src="https://img.shields.io/badge/Protocol-NT4%20(2026%2B)-2EA043?style=flat-square" alt="NT4 2026+" />
     <img src="https://img.shields.io/badge/Limelight-3%20%2F%204-FFCC00?style=flat-square" alt="Limelight 3/4" />
     <img src="https://img.shields.io/badge/Coordinate%20System-NWU-1B2A41?style=flat-square" alt="NWU" />
   </p>
@@ -16,104 +17,115 @@
 
 ## O que é o STASIS?
 
-Do grego *stásis* ($\sigma\tau\acute{\alpha}\sigma\iota\varsigma$: equilíbrio, repouso), o **STASIS** elimina medições manuais com trena e transferidor na calibração de câmeras AprilTag em robôs da **FIRST Robotics Competition (FRC)**.
+Do grego *stásis* ($\sigma\tau\acute{\alpha}\sigma\iota\varsigma$: equilíbrio, repouso), o **STASIS** é um sistema de calibração extrínseca multi-pose de câmeras AprilTag para robôs da **FIRST Robotics Competition (FRC)**, combinando um núcleo matemático em Java (`stasis-core`) com uma aplicação standalone com interface Web voltada para operação rápida no Pit (`stasis-server`).
 
-Encostando o robô em um esquadro físico rígido (*Docking Jig*) em duas ou mais orientações conhecidas, o STASIS coleta observações estabilizadas das Limelights, rejeita *outliers* de PnP, resolve a transformação extrínseca exata $^R T_C$ em 6 graus de liberdade (X, Y, Z, Roll, Pitch, Yaw) no referencial **WPILib NWU**, valida o resultado contra o CAD e entre múltiplas câmeras, e gera automaticamente o arquivo `StasisConstants.java` pronto para o código do robô.
+* **Portal / VendorDep:** https://eduardoaguiarsantos.github.io/stasis/
+* **Downloads (Pit Bundle ZIP):** https://github.com/EduardoAguiarSantos/stasis/releases/latest
+* **Manual de Oficina:** [docs/MANUAL_OFICINA.md](docs/MANUAL_OFICINA.md)
 
 ---
 
-## Principais Recursos
+## Compatibilidade (WPILib 2027 vs. NT4 / Robôs 2026+)
 
-* **Multi-Pose Solver (2C):** combina capturas em múltiplas orientações no esquadro ($0^\circ$, $90^\circ$, $180^\circ$, $270^\circ$) usando média ponderada de quatérnions (método de Markley em $SO(3)$ via EJML), eliminando erros sistemáticos de encosto.
-* **Modo Stasis (3C):** monitor de convergência em tempo real com rejeição de *outliers* por MAD (*Median Absolute Deviation*) que só libera a captura quando o desvio padrão de posição e rotação atinge estabilidade milimétrica.
-* **Dual-Mode de Visão:**
-  * `MEGATAG1_FMAP` (Primário): gera e envia o `.fmap` da sua oficina/Pit diretamente para a Limelight via HTTP REST.
-  * `RAW_TAGS_EMERGENCY`: reconstrói $^W T_C$ localmente em Java a partir de detecções cruas (`t6t_cs` / `targetpose_cameraspace`), sem depender de `.fmap`.
-* **Travas de Segurança Obrigatórias (8B & 8C):** bloqueia a exportação caso qualquer câmera divirja do **CAD Prior (8B)** ou falhe na **Validação Cruzada ao vivo (8C)** contra o gabarito e entre câmeras.
-* **Web UI Embutida (Porta `5808`):** interface 100% offline com diagrama 2D NWU do esquadro, anéis radiais de convergência, Modo Escuro e **Modo Claro de Pit** (anti-reflexo).
-* **Telemetria AdvantageScope:** publica tags da arena, pose esperada do robô e poses observadas das câmeras em `/Stasis/` via NetworkTables 4.
+> **Resumo importante:**
+>
+> * **Para compilar o código do STASIS, rodar o servidor no notebook ou instalar o VendorDep (`stasis-core`)** em um projeto de robô, é necessário **Java 25 + WPILib 2027**.
+> * **Para calibrar um robô no Pit, o STASIS funciona com qualquer robô FRC (incluindo WPILib 2026 / Java 17) enquanto o protocolo de comunicação for NetworkTables 4 (NT4).**
+
+Nenhuma parte do código do STASIS precisa rodar dentro do roboRIO durante a calibração: o `STASIS-Pit-Bundle` já embute o `stasis-core` e toda a matemática executa localmente no notebook do Pit lendo as observações das Limelights via **NT4 (porta `5810`)**.
+
+### Usando o `StasisConstants.java` gerado em um robô WPILib 2026
+
+Como o único artefato levado para o projeto do robô é o `StasisConstants.java` (que usa apenas `Transform3d`, `Translation3d` e `Rotation3d` nativos da WPILib), basta trocar as 3 linhas de `import` no topo do arquivo ao colá-lo em um projeto **2026**:
+
+```java
+// WPILib 2027 (padrão gerado pelo STASIS)
+import org.wpilib.math.geometry.Rotation3d;
+import org.wpilib.math.geometry.Transform3d;
+import org.wpilib.math.geometry.Translation3d;
+
+// WPILib 2026 (ajuste apenas os 3 imports abaixo)
+import edu.wpi.first.math.geometry.Rotation3d;
+import edu.wpi.first.math.geometry.Transform3d;
+import edu.wpi.first.math.geometry.Translation3d;
+```
 
 ---
 
 ## Arquitetura do Projeto
 
+| Módulo | Papel | Onde roda |
+| :--- | :--- | :--- |
+| **`stasis-core`** | Biblioteca matemática ($SE(3)$, Média de Quatérnions de Markley via EJML, gerador de `.fmap`, travas **8B/8C** e gerador de `StasisConstants.java`) | Embutida no `stasis-server` e publicada como VendorDep Maven (`frc.stasis:stasis-core`) |
+| **`stasis-server`** | Servidor Javalin (`http://localhost:5808`), cliente NT4 (`Nt4VisionClient`) e Web UI em tempo real com SVG e anéis de convergência | Notebook do Pit (`STASIS-Pit-Bundle.zip`) |
+
+---
+
+## Uso no Pit (Recomendado — Sem Precisar de Gradle)
+
+1. Certifique-se de ter **Java 25** instalado no notebook do Pit.
+2. Baixe o **`STASIS-Pit-Bundle-<versao>.zip`** mais recente na aba [Releases](https://github.com/EduardoAguiarSantos/stasis/releases/latest) e extraia em qualquer pasta.
+   * O pacote já inclui os **binários nativos JNI multiplataforma** da WPILib (`ntcore`, `wpinet`, `wpiutil` e `datalog`) para **Windows (`.dll`), Linux x64 (`.so`) e macOS (`.dylib`)**.
+3. Configure os arquivos dentro da pasta `config/` do pacote extraído:
+   * `config/robot.json` — número da equipe, dimensões do robô **com bumpers**, nomes das Limelights no NT4, índices de pipeline (calibração vs. competição) e poses nominais do CAD (referência da trava **8B**).
+   * `config/arenas/<sua-arena>.json` — coordenadas medidas das AprilTags da oficina/Pit em relação à origem $(0, 0, 0)$ do esquadro.
+4. Conecte o notebook na rede do robô e abra o STASIS:
+   * **Windows:** clique duplo em `Abrir-STASIS-Pit.bat` (ou `Abrir-STASIS-Sim.bat` para modo simulação).
+   * **Linux / macOS:** `./abrir-stasis.sh` (ou `./abrir-stasis.sh --sim`).
+5. Acesse `http://localhost:5808` e siga as 4 etapas:
+   1. **Arena e `.fmap`:** baixe/sincronize o `.fmap` na pipeline de calibração da Limelight (ex.: Pipeline `9`), mantendo intacta a pipeline de competição (ex.: Pipeline `0`).
+   2. **Coleta Multi-Pose:** encoste os bumpers no esquadro nas poses indicadas até os anéis de convergência estabilizarem.
+   3. **Solver e Travas:** execute o solver e valide as travas **8B (Delta CAD)** e **8C (Convergência)**.
+   4. **Exportação:** salve o `StasisConstants.java` em `src/main/java/frc/robot/` e aplique os `Transform3d` nas Limelights no boot do `VisionSubsystem` (invertendo o sinal do eixo `Y`: `side = -robotToCam.getY()`, pois WPILib NWU usa $+Y$ à esquerda e a Limelight usa $+side$ à direita).
+
+---
+
+## Instalação do VendorDep no Projeto do Robô (Opcional — WPILib 2027)
+
+O VendorDep **não é obrigatório** para calibrar nem para usar o `StasisConstants.java`. Instale-o apenas se o código do seu robô (Java 25 / WPILib 2027) importar classes `frc.stasis.*` diretamente:
+
+1. No VS Code da WPILib, abra a paleta (`Ctrl + Shift + P`) → **WPILib: Manage Vendor Libraries** → **Install new libraries (online)**.
+2. Cole a URL:
+
 ```text
-stasis/
-├── config/
-│   ├── robot-profile.json       # Geometria do chassi, bumpers, câmeras e CAD Priors
-│   └── arenas/
-│       ├── painel-pit.json      # Perfil portátil de competição (Pit)
-│       └── oficina-360.json     # Perfil completo da oficina
-├── stasis-core/                 # Biblioteca pura de matemática, filtros, solver e exportadores
-│   └── src/main/java/frc/stasis/core/
-│       ├── geometry/            # DockOriginCalculator, QuaternionAverager, LimelightAxisConverter, RawTagPoseEstimator
-│       ├── filter/              # OutlierRejector (MAD), StasisConvergenceMonitor
-│       ├── solver/              # MultiPoseSolver (2C), CalibrationValidator (8B/8C)
-│       ├── export/              # FmapGenerator, JavaConstantsGenerator (5C)
-│       └── io/                  # ConfigLoader
-└── stasis-server/               # Servidor Javalin + Cliente NT4/HTTP + Web UI
-    └── src/main/
-        ├── java/frc/stasis/server/
-        └── resources/public/    # Web UI (HTML/CSS/JS + SVGs)
+https://eduardoaguiarsantos.github.io/stasis/Stasis.json
 ```
 
 ---
 
-## Requisitos
+## Desenvolvimento, Build e Release
 
-* **Java 25** (incluído no instalador do WPILib 2027)
-* **WPILib 2027** (`alpha-8` ou superior) instalado localmente
-* **Limelight 3 / 4** com firmware atualizado (para execução real)
+### Build local de todos os artefatos
 
----
+Na raiz do repositório (requer JDK 25):
 
-## Início Rápido
-
-### 1. Rodar a suíte de testes automatizados
 ```bash
-./gradlew test --no-configuration-cache
+./gradlew clean packageRelease --no-configuration-cache
 ```
 
-### 2. Testar a Web UI em Modo Simulação (sem robô ligado)
+Os artefatos são gerados em `build/release/`:
+
+* `STASIS-Pit-Bundle-<versao>.zip`
+* `Stasis.json` (expandido automaticamente de `vendordeps/Stasis.json.template`)
+* `maven/` (repositório Maven estático do `stasis-core`)
+
+### Publicação automatizada (GitHub Actions)
+
+A versão é centralizada em `gradle.properties` (para builds locais) e injetada automaticamente a partir da tag Git no workflow `.github/workflows/release.yml`:
+
 ```bash
-./gradlew :stasis-server:run --args="--sim" --no-configuration-cache
-```
-Abra **`http://localhost:5808`** no navegador. O simulador emula duas Limelights com ruído gaussiano realista e desvio mecânico em relação ao CAD.
+git add .
+git commit -m "chore(release): prepara versao 1.x.y"
+git push origin main
 
-### 3. Executar no Pit / Oficina (com roboRIO e Limelights)
-```bash
-./gradlew :stasis-server:run --no-configuration-cache
+git tag v1.x.y
+git push origin v1.x.y
 ```
 
-**Opções de linha de comando suportadas:**
-* `--sim` — ativa o backend simulado.
-* `--port=5808` — altera a porta HTTP da Web UI.
-* `--config=/caminho/para/config` — define o diretório dos arquivos JSON.
-* `--nt-server=10.XX.YY.2` — sobrescreve o IP do servidor NetworkTables 4.
+Ao enviar uma tag `v*`, o GitHub Actions executa os testes, gera o `packageRelease` com `-PstasisVersion="${GITHUB_REF_NAME#v}"`, publica o portal + `Stasis.json` + `maven/` no **GitHub Pages** e cria o **GitHub Release** com o `STASIS-Pit-Bundle.zip`.
 
 ---
 
-## Integração no Código do Robô
+## Licença
 
-Após passar pelas travas **8B** e **8C**, o STASIS grava `StasisConstants.java` diretamente no caminho configurado em `robot-profile.json`. Para aplicar os offsets calibrados no boot do robô (ex.: no `RobotContainer.java` ou subsistema de visão):
-
-```java
-import frc.robot.generated.StasisConstants;
-
-// Exemplo usando LimelightHelpers ou publicação direta via NT4:
-StasisConstants.LIMELIGHT_POSE_SETS.forEach((ntName, poseSet) -> {
-  // poseSet = [forward, right, up, rollDeg, pitchDeg, yawDeg]
-  LimelightHelpers.setCameraPose_RobotSpace(
-      ntName,
-      poseSet[0], poseSet[1], poseSet[2],
-      poseSet[3], poseSet[4], poseSet[5]);
-});
-```
-
-Para fusão de poses no código WPILib (ex.: PhotonVision ou cálculos customizados em NWU), utilize diretamente `StasisConstants.ROBOT_TO_CAMERAS` (`Map<String, Transform3d>`).
-
----
-
-## Documentação Adicional
-
-* **[Manual Prático de Oficina e Pit](docs/MANUAL_OFICINA.md)** — passo a passo completo de montagem do esquadro, medição das tags, validação física de sinais e solução de problemas.
+Distribuído sob a licença **MIT**.
